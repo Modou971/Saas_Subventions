@@ -1,0 +1,42 @@
+name: CI PHP
+on:
+  push: { branches: [ main, develop, "release/**" ] }
+  pull_request: { branches: [ main, develop, "release/**" ] }
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Install Composer deps (if composer.json exists)
+        run: |
+          if [ -f composer.json ]; then
+            composer install --no-interaction --no-progress
+          else
+            echo "No composer.json, skipping"
+          fi
+      - name: Lint (PHPCS) if present
+        run: |
+          if [ -f vendor/bin/phpcs ]; then
+            vendor/bin/phpcs -q --standard=PSR12 public api || true
+          else
+            echo "PHPCS not installed, skipping"
+          fi
+      - name: Static analysis (PHPStan) if present
+        run: |
+          if [ -f vendor/bin/phpstan ]; then
+            vendor/bin/phpstan analyse --no-progress --level=max public api || true
+          else
+            echo "PHPStan not installed, skipping"
+          fi
+      - name: Tests (PHPUnit) if present
+        run: |
+          if [ -f vendor/bin/phpunit ]; then
+            vendor/bin/phpunit || true
+          else
+            echo "PHPUnit not installed, skipping"
+          fi
